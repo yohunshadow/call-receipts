@@ -31,6 +31,7 @@ function Nav() {
         <Link
           key={link.href}
           href={`${link.href}${q}`}
+          prefetch
           aria-current={path === link.href ? "page" : undefined}
         >
           {link.label}

@@ -2,18 +2,40 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import type { Group } from "@/lib/types";
+import { formatPct } from "@/lib/format";
+import type { CallView, CallerStats, Group } from "@/lib/types";
+
+type GroupCard = Group & {
+  topCaller?: string;
+  avgReturn?: number;
+};
 
 export default function GroupsPage() {
-  const [groups, setGroups] = useState<Group[]>([]);
+  const [groups, setGroups] = useState<GroupCard[]>([]);
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
+  const [copied, setCopied] = useState("");
 
   async function load() {
-    const res = await fetch("/api/groups?demo=1");
-    const data = await res.json();
-    setGroups(data.groups ?? []);
+    const [g, c, b] = await Promise.all([
+      fetch("/api/groups?demo=1").then((r) => r.json()),
+      fetch("/api/calls?demo=1").then((r) => r.json()),
+      fetch("/api/leaderboard?demo=1").then((r) => r.json()),
+    ]);
+    const calls = (c.calls ?? []) as CallView[];
+    const rows = (b.rows ?? []) as CallerStats[];
+    setGroups(
+      ((g.groups ?? []) as Group[]).map((group) => {
+        const mine = calls.filter((call) => call.groupId === group.id);
+        const scored = mine.filter((call) => call.returnPct != null);
+        const avg = scored.length
+          ? scored.reduce((sum, call) => sum + (call.returnPct ?? 0), 0) / scored.length
+          : 0;
+        const top = rows.find((row) => mine.some((call) => call.wallet === row.wallet));
+        return { ...group, topCaller: top?.name, avgReturn: avg };
+      }),
+    );
   }
 
   useEffect(() => {
@@ -53,8 +75,15 @@ export default function GroupsPage() {
     window.location.href = `/groups/${data.group.id}${data.demo ? "?demo=1" : ""}`;
   }
 
+  async function copyInvite(invite: string) {
+    const url = `${window.location.origin}/join/${invite}`;
+    await navigator.clipboard.writeText(url);
+    setCopied(invite);
+  }
+
   return (
     <main className="page">
+      <p className="mono">Desks</p>
       <h1 className="section-title">Groups</h1>
       <p className="lede">Create a desk, or join one with an invite code. Sample groups are labeled and stay separate from real ones.</p>
       <div className="grid-2" style={{ marginTop: 24 }}>
@@ -74,15 +103,23 @@ export default function GroupsPage() {
         </form>
       </div>
       {error ? <p className="error">{error}</p> : null}
-      <div className="list" style={{ marginTop: 28 }}>
+      <div className="group-grid">
         {groups.map((g) => (
-          <Link className="item" key={g.id} href={`/groups/${g.id}${g.id.startsWith("demo_") ? "?demo=1" : ""}`}>
-            <span>
-              <strong>{g.name}</strong>
-              {g.id.startsWith("demo_") ? <span className="muted"> sample</span> : null}
-            </span>
-            <span className="mono">{g.inviteCode}</span>
-          </Link>
+          <article className="group-card" key={g.id}>
+            <div className="mono">{g.id.startsWith("demo_") ? "Sample group" : "Live group"}</div>
+            <h3>
+              <Link href={`/groups/${g.id}${g.id.startsWith("demo_") ? "?demo=1" : ""}`}>{g.name}</Link>
+            </h3>
+            <div className="row"><span>Members</span><span>{g.members.length}</span></div>
+            <div className="row"><span>Top caller</span><span>{g.topCaller ?? "—"}</span></div>
+            <div className="row"><span>Avg return</span><span className={(g.avgReturn ?? 0) >= 0 ? "pos" : "neg"}>{formatPct(g.avgReturn)}</span></div>
+            <div className="invite-row" style={{ marginTop: 12 }}>
+              <span className="mono">{g.inviteCode}</span>
+              <button className="btn ghost" type="button" onClick={() => copyInvite(g.inviteCode)}>
+                {copied === g.inviteCode ? "Copied" : "Copy invite"}
+              </button>
+            </div>
+          </article>
         ))}
       </div>
     </main>

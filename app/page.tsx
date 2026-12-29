@@ -1,22 +1,28 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { GlassCard } from "@/components/GlassCard";
 import { ReceiptCard } from "@/components/ReceiptCard";
-import { allCalls, leaderboard } from "@/lib/performance";
 import { formatPct, formatUsd } from "@/lib/format";
+import type { CallView, CallerStats } from "@/lib/types";
 
-export const dynamic = "force-dynamic";
+export default function HomePage() {
+  const [views, setViews] = useState<CallView[]>([]);
+  const [lead, setLead] = useState<CallerStats | null>(null);
 
-export default async function HomePage({
-  searchParams,
-}: {
-  searchParams: Promise<{ demo?: string }>;
-}) {
-  const demo = (await searchParams).demo === "1";
-  const { views } = await allCalls(true);
-  const board = await leaderboard({ includeDemo: true, weekly: true });
+  useEffect(() => {
+    fetch("/api/calls?demo=1")
+      .then((r) => r.json())
+      .then((d) => setViews(d.calls ?? []))
+      .catch(() => setViews([]));
+    fetch("/api/leaderboard?demo=1")
+      .then((r) => r.json())
+      .then((d) => setLead(d.rows?.[0] ?? null))
+      .catch(() => setLead(null));
+  }, []);
+
   const latest = views[0];
-  const lead = board[0];
-  const desk = demo ? "/tokens?demo=1" : "/tokens";
 
   return (
     <main>
@@ -32,33 +38,33 @@ export default async function HomePage({
         <div className="corner tr">
           Live Vibed Terminal
           <br />
-          {latest ? `${latest.symbol} ${formatUsd(latest.currentPrice)}` : "Waiting for a print"}
+          {latest ? `${latest.symbol} ${formatUsd(latest.currentPrice)}` : "Loading the latest print"}
         </div>
         <div className="poster-stage">
           <GlassCard variant="hero" />
-          <div className="print-slip print-in">
-            <div className="mono">Printed call</div>
-            <div className="print-slip-title">{latest?.symbol ?? "No call yet"}</div>
-            <div className="row">
-              <span>Caller</span>
-              <span>{latest?.callerName ?? "—"}</span>
-            </div>
-            <div className="row">
-              <span>Entry</span>
-              <span>{formatUsd(latest?.entryPrice)}</span>
-            </div>
-            <div className="row">
-              <span>Now</span>
-              <span>{formatUsd(latest?.currentPrice)}</span>
-            </div>
-            <div className="row">
-              <span>Return</span>
-              <span className={(latest?.returnPct ?? 0) >= 0 ? "pos" : "neg"}>
-                {formatPct(latest?.returnPct)}
-              </span>
-            </div>
-          </div>
         </div>
+        <aside className="print-slip" aria-label="Latest printed call">
+          <div className="mono">Printed call</div>
+          <div className="print-slip-title">{latest?.symbol ?? "No call yet"}</div>
+          <div className="row">
+            <span>Caller</span>
+            <span>{latest?.callerName ?? "—"}</span>
+          </div>
+          <div className="row">
+            <span>Entry</span>
+            <span>{formatUsd(latest?.entryPrice)}</span>
+          </div>
+          <div className="row">
+            <span>Now</span>
+            <span>{formatUsd(latest?.currentPrice)}</span>
+          </div>
+          <div className="row">
+            <span>Return</span>
+            <span className={(latest?.returnPct ?? 0) >= 0 ? "pos" : "neg"}>
+              {formatPct(latest?.returnPct)}
+            </span>
+          </div>
+        </aside>
         <div className="poster-bl">
           <h1>
             Every call leaves a <em>receipt.</em>
@@ -69,7 +75,7 @@ export default async function HomePage({
         </div>
         <div className="poster-br">
           <div className="mono">Weekly lead {lead?.name ?? "—"}</div>
-          <Link className="btn mint" href={desk}>
+          <Link className="btn mint" href="/tokens?demo=1">
             Open the desk
           </Link>
         </div>
@@ -82,9 +88,13 @@ export default async function HomePage({
           Sample calls use real tokens and live prices. They stay labeled and separate from wallet-signed calls.
         </p>
         <div className="grid-3" style={{ marginTop: 28 }}>
-          {views.slice(0, 3).map((call) => (
-            <ReceiptCard key={call.id} call={call} print />
-          ))}
+          {views.length
+            ? views.slice(0, 3).map((call) => <ReceiptCard key={call.id} call={call} print />)
+            : [0, 1, 2].map((i) => (
+                <div className="receipt" key={i}>
+                  <div className="skeleton" style={{ height: 140 }} />
+                </div>
+              ))}
         </div>
       </section>
     </main>

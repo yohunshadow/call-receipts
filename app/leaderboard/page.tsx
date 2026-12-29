@@ -1,58 +1,100 @@
+"use client";
+
 import Link from "next/link";
-import { DEMO_GROUPS } from "@/lib/demo";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { formatPct } from "@/lib/format";
-import { leaderboard } from "@/lib/performance";
+import type { CallerStats } from "@/lib/types";
 
-export const dynamic = "force-dynamic";
+const GROUPS = [
+  { id: "", name: "Overall" },
+  { id: "demo_frost", name: "Frost Desk" },
+  { id: "demo_tape", name: "Night Tape" },
+];
 
-export default async function LeaderboardPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ groupId?: string; demo?: string }>;
-}) {
-  const params = await searchParams;
-  const groupId = params.groupId || null;
-  const rows = await leaderboard({ groupId, includeDemo: true, weekly: true });
-  const group = DEMO_GROUPS.find((g) => g.id === groupId);
+function Board() {
+  const params = useSearchParams();
+  const groupId = params.get("groupId") || "";
+  const [rows, setRows] = useState<CallerStats[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    setLoading(true);
+    const q = groupId ? `&groupId=${groupId}` : "";
+    fetch(`/api/leaderboard?demo=1${q}`)
+      .then((r) => r.json())
+      .then((d) => setRows(d.rows ?? []))
+      .finally(() => setLoading(false));
+  }, [groupId]);
+
+  const top = rows.slice(0, 3);
+  const group = GROUPS.find((g) => g.id === groupId);
 
   return (
     <main className="page">
+      <p className="mono">Weekly ranking</p>
       <h1 className="section-title">Weekly board</h1>
       <p className="lede">
-        {group ? `${group.name} this week.` : "Every caller this week."} Ranked by average return on locked calls.
+        {group?.id ? `${group.name} this week.` : "Every caller this week."} Ranked by average return on locked calls.
       </p>
-      <div className="stat-row">
-        <div className="stat"><span className="mono">Leader</span><b>{rows[0]?.name ?? "—"}</b></div>
-        <div className="stat"><span className="mono">Avg return</span><b className={(rows[0]?.avgReturn ?? 0) >= 0 ? "pos" : "neg"}>{formatPct(rows[0]?.avgReturn)}</b></div>
-        <div className="stat"><span className="mono">Callers</span><b>{rows.length}</b></div>
-      </div>
-      <p>
-        <Link href="/leaderboard?demo=1">Overall</Link>
-        {" · "}
-        {DEMO_GROUPS.map((g) => (
-          <Link key={g.id} href={`/leaderboard?groupId=${g.id}&demo=1`} style={{ marginRight: 12 }}>
+      <div className="tabs">
+        {GROUPS.map((g) => (
+          <Link
+            key={g.name}
+            href={g.id ? `/leaderboard?groupId=${g.id}&demo=1` : "/leaderboard?demo=1"}
+            aria-current={groupId === g.id ? "page" : undefined}
+          >
             {g.name}
           </Link>
         ))}
-      </p>
+      </div>
+      {loading ? <div className="skeleton" style={{ height: 160 }} /> : null}
+      <div className="podium">
+        {top.map((row, i) => (
+          <Link className="card-plain" key={row.wallet} href={`/callers/${row.wallet}?demo=1`}>
+            <div className="rank">0{i + 1}</div>
+            <div className="caller-cell">
+              <span className="avatar-fallback">{row.name.slice(0, 1)}</span>
+              <strong>{row.name}</strong>
+            </div>
+            <p className={row.history.some((c) => c.returnPct != null) ? (row.avgReturn >= 0 ? "pos" : "neg") : "muted"}>
+              {row.history.some((c) => c.returnPct != null) ? formatPct(row.avgReturn) : "—"}
+            </p>
+          </Link>
+        ))}
+      </div>
       <table className="table">
         <thead>
-          <tr><th>Caller</th><th>Win rate</th><th>Avg return</th><th>Calls</th></tr>
+          <tr><th>Rank</th><th>Caller</th><th>Win rate</th><th>Avg return</th><th>Calls</th></tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
+          {rows.map((row, i) => (
             <tr key={row.wallet}>
+              <td>{i + 1}</td>
               <td>
-                <Link href={`/callers/${row.wallet}?demo=1`}>{row.name}</Link>
-                {row.demo ? <span className="muted"> sample</span> : null}
+                <Link className="caller-cell" href={`/callers/${row.wallet}?demo=1`}>
+                  <span className="avatar-fallback">{row.name.slice(0, 1)}</span>
+                  {row.name}
+                  {row.demo ? <span className="muted"> sample</span> : null}
+                </Link>
               </td>
               <td>{row.winRate.toFixed(0)}%</td>
-              <td className={row.avgReturn >= 0 ? "pos" : "neg"}>{formatPct(row.avgReturn)}</td>
+              <td className={row.history.some((c) => c.returnPct != null) ? (row.avgReturn >= 0 ? "pos" : "neg") : "muted"}>
+                {row.history.some((c) => c.returnPct != null) ? formatPct(row.avgReturn) : "—"}
+              </td>
               <td>{row.calls}</td>
             </tr>
           ))}
         </tbody>
       </table>
     </main>
+  );
+}
+
+export default function LeaderboardPage() {
+  return (
+    <Suspense fallback={<main className="page"><div className="skeleton" style={{ height: 220 }} /></main>}>
+      <Board />
+    </Suspense>
   );
 }

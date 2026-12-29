@@ -14,6 +14,8 @@ export function TokenDesk({ mint }: { mint: string }) {
   const [trades, setTrades] = useState<Trade[]>([]);
   const [holders, setHolders] = useState<Holder[]>([]);
   const [calls, setCalls] = useState<CallView[]>([]);
+  const [tradeSource, setTradeSource] = useState("");
+  const [holderSource, setHolderSource] = useState("");
   const [usd, setUsd] = useState("25");
   const [check, setCheck] = useState<string>("");
   const [quoteText, setQuoteText] = useState("");
@@ -23,7 +25,6 @@ export function TokenDesk({ mint }: { mint: string }) {
 
   useEffect(() => {
     let alive = true;
-    let tries = 0;
     async function load() {
       try {
         const [t, tr, h, c] = await Promise.all([
@@ -33,16 +34,12 @@ export function TokenDesk({ mint }: { mint: string }) {
           fetch(`/api/calls?mint=${mint}&demo=1`).then((r) => r.json()),
         ]);
         if (!alive) return;
-        const next = t.mint ? t : t.token ?? t;
-        setToken(next);
+        setToken(t.token ?? (t.mint ? t : null));
         setTrades(tr.trades ?? []);
         setHolders(h.holders ?? []);
+        setTradeSource(tr.source || "");
+        setHolderSource(h.source || "");
         setCalls(c.calls ?? []);
-        const missingPct = (h.holders ?? []).some((row: Holder) => row.pct == null);
-        if ((next?.price == null || !(h.holders ?? []).length || missingPct) && tries < 6) {
-          tries += 1;
-          setTimeout(load, 1200);
-        }
       } catch {
         if (alive) setError("Could not load this token.");
       }
@@ -55,13 +52,11 @@ export function TokenDesk({ mint }: { mint: string }) {
 
   const holderShare = (holder: Holder) => {
     if (holder.pct != null && Number.isFinite(Number(holder.pct))) return Number(holder.pct);
-    const supply = Number((token as TokenInfo & { supply?: number } | null)?.supply);
-    if (supply > 0 && holder.amount) return (holder.amount / supply) * 100;
     return null;
   };
   const top10 = useMemo(
     () => holders.slice(0, 10).reduce((sum, h) => sum + (holderShare(h) || 0), 0),
-    [holders, token],
+    [holders],
   );
   const largeSells = trades.filter((t) => t.side === "sell" && t.usd >= 1000).length;
 
@@ -161,8 +156,13 @@ export function TokenDesk({ mint }: { mint: string }) {
 
   return (
     <main className="page page-wide">
-      <div className="mono">{token?.name ?? "Token"}</div>
-      <h1 className="section-title">{token?.symbol ?? "…"}</h1>
+      <div className="caller-cell">
+        {token?.logo ? <img src={token.logo} alt="" className="avatar" /> : <span className="avatar-fallback">{(token?.symbol || "T").slice(0, 1)}</span>}
+        <div>
+          <div className="mono">{token?.name ?? "Token"}</div>
+          <h1 className="section-title" style={{ marginBottom: 0 }}>{token?.symbol ?? "…"}</h1>
+        </div>
+      </div>
       <p className="price-line">
         {formatUsd(token?.price)}{" "}
         <span className={(token?.change24h ?? 0) >= 0 ? "pos" : "neg"}>{formatPct(token?.change24h)}</span>
@@ -179,6 +179,8 @@ export function TokenDesk({ mint }: { mint: string }) {
           </div>
           <div className="card-plain">
             <h2 className="display" style={{ marginTop: 0, fontSize: 28 }}>Latest trades</h2>
+            {tradeSource ? <p className="source-note">Trades from {tradeSource}</p> : null}
+            {trades.length === 0 ? <p className="muted">No trades are available yet. The panel will fill when a source responds.</p> : null}
             <table className="table">
               <thead><tr><th>Side</th><th>USD</th><th>Wallet</th></tr></thead>
               <tbody>
@@ -195,7 +197,8 @@ export function TokenDesk({ mint }: { mint: string }) {
         </div>
         <div className="stack">
           <div className="card-plain">
-            <h2 className="display" style={{ marginTop: 0, fontSize: 28 }}>Trade</h2>
+            <p className="mono">Trade panel</p>
+            <h2 className="display" style={{ marginTop: 8, fontSize: 32 }}>Buy or sell</h2>
             <div className="field">
               <label htmlFor="usd">USDC to spend</label>
               <input id="usd" value={usd} onChange={(e) => setUsd(e.target.value)} />
@@ -213,7 +216,10 @@ export function TokenDesk({ mint }: { mint: string }) {
           </div>
           <div className="card-plain">
             <h2 className="display" style={{ marginTop: 0, fontSize: 28 }}>Top holders</h2>
+            {holderSource ? <p className="source-note">Holders from {holderSource}</p> : null}
+            {holders.length === 0 ? <p className="muted">Holder data is loading or unavailable. This panel stays visible either way.</p> : null}
             <table className="table">
+              <thead><tr><th>Wallet</th><th>Share</th></tr></thead>
               <tbody>
                 {holders.slice(0, 8).map((h) => (
                   <tr key={h.wallet}>

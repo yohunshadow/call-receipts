@@ -157,7 +157,7 @@ export default function PocketPage() {
         </div>
       ) : (
         <div className="grid-2" style={{ marginTop: 24 }}>
-          <div className="panel-stage">
+          <div className="card-plain" style={{ minHeight: 560, overflow: "visible" }}>
             <GlassCard frozen={frozen} />
           </div>
           <div className="stack">
@@ -179,18 +179,23 @@ export default function PocketPage() {
               <a className="btn ghost" href={state.record.checkoutUrl} target="_blank" rel="noreferrer">Open checkout</a>
             ) : null}
             {state?.record?.payAddress ? <p className="muted">Pay {state.record.payAmount} USDC to {state.record.payAddress}</p> : null}
-            {state?.labeledSandbox ? (
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <button className="btn ghost" type="button" onClick={() => simulate("pay")}>Simulate payment</button>
-                <button className="btn ghost" type="button" onClick={() => simulate("spend")}>Simulate purchase</button>
+            <div className="card-plain">
+              <p className="mono">Card actions</p>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+                {state?.labeledSandbox ? (
+                  <>
+                    <button className="btn ghost" type="button" onClick={() => simulate("pay")}>Simulate payment</button>
+                    <button className="btn ghost" type="button" onClick={() => simulate("spend")}>Simulate purchase</button>
+                  </>
+                ) : null}
+                {state?.card ? (
+                  <>
+                    <button className="btn" type="button" onClick={() => freeze(!frozen)}>{frozen ? "Unfreeze" : "Freeze"}</button>
+                    <button className="btn ghost" type="button" onClick={showDetails}>Show details</button>
+                  </>
+                ) : null}
               </div>
-            ) : null}
-            {state?.card ? (
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <button className="btn" type="button" onClick={() => freeze(!frozen)}>{frozen ? "Unfreeze" : "Freeze"}</button>
-                <button className="btn ghost" type="button" onClick={showDetails}>Show details</button>
-              </div>
-            ) : null}
+            </div>
             {reveal ? (
               <div className="receipt">
                 <div className="row"><span>Number</span><span>{reveal.number ?? "See secure page"}</span></div>
