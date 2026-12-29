@@ -11,7 +11,7 @@ This repo is meant for the owner's Vercel account. It is a Next.js App Router + 
 - Post a call with an optional short note. The signature is stored so anyone can verify it.
 - Watch live performance from Vibed Terminal prices. Caller pages show win rate, average return, and full history.
 - Open a token page for candles (1m to 1D), call marks, trades, holders, a plain-language buy check, and buy/sell through Vibed Terminal.
-- Use Safe Pocket: pay yourself with `POST /payments`, then view balance, transactions, reveal details, and freeze or unfreeze the virtual card.
+- Use Safe Pocket: set aside USDC with `POST /payments`, then view balance, transactions, reveal details, and freeze or unfreeze the virtual card.
 - Share a call or caller as an OG image or a downloadable PNG.
 - Open demo mode (`?demo=1`) to browse sample groups, callers, and calls on real tokens with live prices. Sample data stays separate from real wallet data.
 
@@ -37,18 +37,20 @@ Set these on Vercel:
 | `NEXT_PUBLIC_VIBED_TERMINAL_KEY` | Yes | Publishable Terminal key. Default in code: `pk_term_fbf95294373d9878ad25395153f56376`. |
 | `VIBED_API_KEY` | For real/sandbox cards | Server only. A `vbd_test_` key runs sandbox. If missing, Safe Pocket uses a labeled mock. |
 | `VIBED_WEBHOOK_SECRET` | For webhooks | Server only. Used to verify `X-Vibed-Signature` (HMAC-SHA256 of the raw body). |
-| `KV_REST_API_URL` and `KV_REST_API_TOKEN` | Yes on Vercel Hobby | Upstash Redis / Vercel KV REST. |
+| `KV_REST_API_URL` and `KV_REST_API_TOKEN` | One storage option | Upstash Redis / Vercel KV REST. |
 | `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` | Alternative | Same Redis store, alternate names. |
+| `BLOB_READ_WRITE_TOKEN` | Alternative | Vercel Blob. Used when Redis is not configured. |
 
 Never put `VIBED_API_KEY` or `VIBED_WEBHOOK_SECRET` in the browser.
 
 ## Storage
 
-Use **Upstash Redis** (or Vercel KV, which speaks the same REST API). Create a free Redis database, then add the REST URL and token to Vercel.
+Use either **Upstash Redis** (or Vercel KV) or **Vercel Blob**.
 
-The app stores one JSON document at key `call-receipts:db` and creates the schema on first read. If Redis env vars are absent, local development falls back to `.data/store.json` (and memory if the disk is read-only).
+- Redis: set `KV_REST_API_URL` and `KV_REST_API_TOKEN`, or the `UPSTASH_REDIS_*` names. The app stores one JSON document at key `call-receipts:db`.
+- Blob: set `BLOB_READ_WRITE_TOKEN`. The app stores `call-receipts/db.json`.
 
-Vercel Hobby needs Redis because the filesystem is not durable.
+The schema is created on first read. If neither store is configured, the app keeps working from memory and a local `.data/store.json` file. A missing store does not crash production pages, but Vercel Hobby will not keep that memory across instances, so provision Redis or Blob before real use.
 
 ## Cards and sandbox
 

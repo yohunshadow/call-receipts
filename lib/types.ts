@@ -62,6 +62,7 @@ export type TokenInfo = {
   liquidity?: number;
   volume24h?: number;
   holders?: number;
+  supply?: number;
   spark?: number[];
   trendingRank?: number | null;
   stock?: boolean;

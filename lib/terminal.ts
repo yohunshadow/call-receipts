@@ -21,6 +21,10 @@ function incompleteBody(body: unknown) {
   }
   const candles = (body as { candles?: unknown[] }).candles;
   if (Array.isArray(candles) && candles.length === 0) return true;
+  const holders = (body as { holders?: { pct?: unknown }[] }).holders;
+  if (Array.isArray(holders) && holders.length > 0 && holders.every((h) => h.pct == null)) {
+    return true;
+  }
   return false;
 }
 

@@ -1,46 +1,18 @@
 "use client";
 
 import { Canvas, useFrame } from "@react-three/fiber";
-import { Environment, MeshTransmissionMaterial, RoundedBox } from "@react-three/drei";
-import { Suspense, useMemo, useRef, useState } from "react";
+import { Environment, Lightformer, RoundedBox, Text } from "@react-three/drei";
+import { Suspense, useRef, useState } from "react";
 import * as THREE from "three";
-
-function makeFaceTexture(frozen: boolean) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 1024;
-  canvas.height = 640;
-  const ctx = canvas.getContext("2d")!;
-  ctx.clearRect(0, 0, 1024, 640);
-  ctx.fillStyle = frozen ? "rgba(232,238,245,0.55)" : "rgba(255,255,255,0.18)";
-  ctx.fillRect(0, 0, 1024, 640);
-  ctx.fillStyle = "#111215";
-  ctx.font = "700 54px sans-serif";
-  ctx.fillText("SAFE POCKET", 64, 110);
-  ctx.font = "500 28px sans-serif";
-  ctx.fillStyle = "#9945FF";
-  ctx.fillText("VIRTUAL CARD", 64, 160);
-  ctx.fillStyle = "#22d39a";
-  ctx.fillRect(64, 250, 120, 86);
-  ctx.fillStyle = "#111215";
-  ctx.font = "500 42px monospace";
-  ctx.fillText("••••  4242", 64, 470);
-  ctx.font = "400 24px monospace";
-  ctx.fillText(frozen ? "FROZEN" : "ONLINE  ·  USDC", 64, 530);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.needsUpdate = true;
-  return texture;
-}
 
 function CardMesh({ frozen, dragging }: { frozen: boolean; dragging: boolean }) {
   const group = useRef<THREE.Group>(null);
-  const target = useRef({ x: 0.18, y: -0.35 });
-  const current = useRef({ x: 0.18, y: -0.35 });
-  const face = useMemo(() => makeFaceTexture(frozen), [frozen]);
+  const target = useRef({ x: 0.12, y: -0.28 });
+  const current = useRef({ x: 0.12, y: -0.28 });
 
   useFrame((_, dt) => {
     if (!group.current) return;
-    if (!dragging) target.current.y += dt * 0.16;
+    if (!dragging) target.current.y += dt * 0.12;
     current.current.x += (target.current.x - current.current.x) * 0.08;
     current.current.y += (target.current.y - current.current.y) * 0.08;
     group.current.rotation.x = current.current.x;
@@ -67,71 +39,110 @@ function CardMesh({ frozen, dragging }: { frozen: boolean; dragging: boolean }) 
         window.addEventListener("pointerup", up);
       }}
     >
-      <RoundedBox args={[3.35, 2.12, 0.1]} radius={0.14} smoothness={6}>
-        <MeshTransmissionMaterial
-          backside
-          samples={4}
-          resolution={256}
-          transmission={frozen ? 0.45 : 1}
-          thickness={0.65}
-          roughness={frozen ? 0.48 : 0.08}
-          ior={1.45}
-          chromaticAberration={0.04}
-          anisotropy={0.1}
-          distortion={frozen ? 0.2 : 0.05}
-          distortionScale={0.2}
-          temporalDistortion={0}
-          color={frozen ? "#e8eef4" : "#ffffff"}
-          attenuationColor={frozen ? "#d7e3ee" : "#f4faff"}
-          attenuationDistance={frozen ? 0.8 : 3.5}
+      <RoundedBox args={[3.15, 1.98, 0.06]} radius={0.14} smoothness={8}>
+        <meshPhysicalMaterial
+          color="#ffffff"
+          metalness={0}
+          roughness={frozen ? 0.34 : 0.04}
+          transmission={frozen ? 0.4 : 0.96}
+          thickness={1.2}
+          ior={1.52}
+          clearcoat={1}
+          clearcoatRoughness={frozen ? 0.25 : 0.03}
+          attenuationColor={frozen ? "#d7e4ef" : "#f4fbff"}
+          attenuationDistance={frozen ? 0.8 : 5}
+          envMapIntensity={2.4}
+          transparent
+          opacity={1}
         />
       </RoundedBox>
-      <mesh position={[0, 0, 0.056]}>
-        <planeGeometry args={[3.05, 1.88]} />
-        <meshBasicMaterial map={face} transparent opacity={0.92} />
+      <mesh position={[-0.92, 0.12, 0.046]}>
+        <boxGeometry args={[0.38, 0.28, 0.015]} />
+        <meshPhysicalMaterial color="#22d39a" metalness={0.35} roughness={0.25} />
       </mesh>
-      <mesh position={[0, 0, -0.056]} rotation={[0, Math.PI, 0]}>
-        <planeGeometry args={[3.05, 1.88]} />
-        <meshBasicMaterial map={face} transparent opacity={0.92} />
-      </mesh>
+      <Text
+        position={[-1.28, 0.64, 0.05]}
+        fontSize={0.16}
+        color="#111215"
+        anchorX="left"
+        anchorY="middle"
+        letterSpacing={0.08}
+      >
+        SAFE POCKET
+      </Text>
+      <Text
+        position={[-1.28, 0.44, 0.05]}
+        fontSize={0.1}
+        color="#9945FF"
+        anchorX="left"
+        anchorY="middle"
+        letterSpacing={0.12}
+      >
+        VIRTUAL CARD
+      </Text>
+      <Text
+        position={[-1.28, -0.38, 0.05]}
+        fontSize={0.18}
+        color="#111215"
+        anchorX="left"
+        anchorY="middle"
+      >
+        ••••  4242
+      </Text>
+      <Text
+        position={[-1.28, -0.62, 0.05]}
+        fontSize={0.09}
+        color="#3b4250"
+        anchorX="left"
+        anchorY="middle"
+        letterSpacing={0.1}
+      >
+        {frozen ? "FROZEN" : "ONLINE  USDC"}
+      </Text>
     </group>
   );
 }
 
-export function GlassCard({ frozen = false }: { frozen?: boolean }) {
+export function GlassCard({
+  frozen = false,
+  variant = "panel",
+}: {
+  frozen?: boolean;
+  variant?: "hero" | "panel";
+}) {
   const [ready, setReady] = useState(false);
   const [dragging, setDragging] = useState(false);
 
   return (
     <div
-      className="hero-stage"
+      className={variant === "hero" ? "hero-stage" : "panel-stage"}
       data-stage="true"
       onPointerDown={() => setDragging(true)}
       onPointerUp={() => setDragging(false)}
       onPointerLeave={() => setDragging(false)}
     >
-      <div className="hero-word">GLASS</div>
       {!ready ? <div className="glass-fallback" /> : null}
       <Canvas
         dpr={[1, 1.5]}
-        camera={{ position: [0, 0, 6.4], fov: 32 }}
+        camera={{ position: [0, 0, 6.1], fov: 30 }}
         gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
         onCreated={() => setReady(true)}
         style={{ position: "absolute", inset: 0 }}
       >
-        <color attach="background" args={["#f3f4f7"]} />
-        <ambientLight intensity={0.85} />
-        <directionalLight position={[-3, 4, 5]} intensity={1.6} />
-        <directionalLight position={[4, -1, 2]} intensity={1.2} color="#9945FF" />
-        <directionalLight position={[-2, -2, 3]} intensity={0.9} color="#22d39a" />
+        <ambientLight intensity={0.55} />
+        <directionalLight position={[-3, 4, 5]} intensity={1.5} />
+        <directionalLight position={[4, 1, 3]} intensity={1.4} color="#9945FF" />
+        <directionalLight position={[-3, -2, 2]} intensity={1.1} color="#22d39a" />
         <Suspense fallback={null}>
           <CardMesh frozen={frozen} dragging={dragging} />
-          <Environment preset="city" />
+          <Environment resolution={256}>
+            <Lightformer intensity={3} position={[0, 4, 2]} scale={[8, 2, 1]} />
+            <Lightformer intensity={1.4} color="#9945FF" position={[4, 0, 2]} scale={[2, 6, 1]} />
+            <Lightformer intensity={1.2} color="#22d39a" position={[-4, -1, 2]} scale={[2, 6, 1]} />
+            <Lightformer intensity={0.6} position={[0, -3, 1]} scale={[8, 2, 1]} />
+          </Environment>
         </Suspense>
       </Canvas>
-      <div className="corner" style={{ bottom: 8, left: "50%", transform: "translateX(-50%)" }}>
-        Drag to rotate
-      </div>
     </div>
   );
 }

@@ -17,6 +17,7 @@
     "@solana/wallet-adapter-react-ui": "^0.9.40",
     "@solana/wallet-adapter-solflare": "^0.6.34",
     "@solana/web3.js": "^1.99.0",
+    "@vercel/blob": "^3.0.1",
     "bs58": "^6.0.0",
     "buffer": "^6.0.3",
     "gsap": "^3.15.1",

@@ -14,15 +14,10 @@ const LINKS = [
   { href: "/pocket", label: "Pocket" },
 ];
 
-function DemoBanner() {
+function DemoChip() {
   const params = useSearchParams();
-  const demo = params.get("demo") === "1";
-  if (!demo) return null;
-  return (
-    <div className="banner">
-      <strong>Demo mode.</strong> Sample groups, callers, and calls sit beside live prices. They stay separate from real wallet data.
-    </div>
-  );
+  if (params.get("demo") !== "1") return null;
+  return <span className="demo-chip">Demo sample</span>;
 }
 
 function Nav() {
@@ -57,19 +52,16 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <Nav />
         </Suspense>
         <div className="top-actions">
+          <Suspense fallback={null}>
+            <DemoChip />
+          </Suspense>
           <Link className="btn ghost" href="/?demo=1">
             Demo
           </Link>
           <WalletButton />
         </div>
       </header>
-      <Suspense fallback={null}>
-        <DemoBanner />
-      </Suspense>
       {children}
-      <div className="colossal" aria-hidden>
-        RECEIPT
-      </div>
       <footer className="footer">
         <span>Permanent calls. Live prices from Vibed Terminal.</span>
         <span>Not financial advice.</span>

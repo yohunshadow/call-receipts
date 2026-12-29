@@ -145,7 +145,7 @@ export default function PocketPage() {
         Set aside USDC on a separate online virtual card. Trading stays in the wallet. Spending stays on the card.
       </p>
       {state?.labeledSandbox !== false ? (
-        <p className="banner">Sandbox or mock mode. No real money moves. The weekly top-caller reward is a sandbox demo only.</p>
+        <p className="demo-chip">Sandbox or mock mode. No real money moves.</p>
       ) : null}
       {needAuth ? (
         <div className="stack" style={{ marginTop: 24 }}>
@@ -157,7 +157,9 @@ export default function PocketPage() {
         </div>
       ) : (
         <div className="grid-2" style={{ marginTop: 24 }}>
-          <GlassCard frozen={frozen} />
+          <div className="panel-stage">
+            <GlassCard frozen={frozen} />
+          </div>
           <div className="stack">
             <div className="receipt">
               <div className="mono">Virtual card</div>
@@ -172,7 +174,7 @@ export default function PocketPage() {
               <label htmlFor="amt">USDC to set aside</label>
               <input id="amt" value={amount} onChange={(e) => setAmount(e.target.value)} />
             </div>
-            <button className="btn mint" type="button" onClick={startPay}>Pay yourself</button>
+            <button className="btn mint" type="button" onClick={startPay}>Set aside USDC</button>
             {state?.record?.checkoutUrl ? (
               <a className="btn ghost" href={state.record.checkoutUrl} target="_blank" rel="noreferrer">Open checkout</a>
             ) : null}

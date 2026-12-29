@@ -3,6 +3,7 @@ import path from "path";
 import type { Database } from "./types";
 
 const REDIS_KEY = "call-receipts:db";
+const BLOB_PATH = "call-receipts/db.json";
 const FILE_PATH = path.join(process.cwd(), ".data", "store.json");
 
 type MemoryBag = { db: Database | null; queue: Promise<unknown> };
@@ -50,8 +51,14 @@ function redisConfig() {
   return null;
 }
 
-export function storageKind(): "upstash" | "file" {
-  return redisConfig() ? "upstash" : "file";
+function blobToken() {
+  return process.env.BLOB_READ_WRITE_TOKEN || "";
+}
+
+export function storageKind(): "upstash" | "blob" | "memory" {
+  if (redisConfig()) return "upstash";
+  if (blobToken()) return "blob";
+  return "memory";
 }
 
 async function redisCommand(command: unknown[]) {
@@ -74,15 +81,52 @@ async function redisCommand(command: unknown[]) {
   return json.result;
 }
 
+async function readBlob(): Promise<Database | null> {
+  const token = blobToken();
+  if (!token) return null;
+  const { list } = await import("@vercel/blob");
+  const found = await list({ prefix: BLOB_PATH, token, limit: 1 });
+  const url = found.blobs[0]?.url;
+  if (!url) return null;
+  const res = await fetch(url, { cache: "no-store" });
+  if (!res.ok) return null;
+  return normalize(await res.json());
+}
+
+async function writeBlob(db: Database) {
+  const token = blobToken();
+  if (!token) return;
+  const { put } = await import("@vercel/blob");
+  await put(BLOB_PATH, JSON.stringify(db), {
+    access: "public",
+    token,
+    addRandomSuffix: false,
+    allowOverwrite: true,
+    contentType: "application/json",
+  });
+}
+
 async function readDb(): Promise<Database> {
-  if (redisConfig()) {
-    const result = await redisCommand(["GET", REDIS_KEY]);
-    if (!result) {
+  try {
+    if (redisConfig()) {
+      const result = await redisCommand(["GET", REDIS_KEY]);
+      if (!result) {
+        const fresh = emptyDb();
+        await redisCommand(["SET", REDIS_KEY, JSON.stringify(fresh)]);
+        return fresh;
+      }
+      return normalize(typeof result === "string" ? JSON.parse(result) : result);
+    }
+
+    if (blobToken()) {
+      const fromBlob = await readBlob();
+      if (fromBlob) return fromBlob;
       const fresh = emptyDb();
-      await redisCommand(["SET", REDIS_KEY, JSON.stringify(fresh)]);
+      await writeBlob(fresh);
       return fresh;
     }
-    return normalize(typeof result === "string" ? JSON.parse(result) : result);
+  } catch {
+    // Fall through to memory/file so a missing or failing store never crashes a page.
   }
 
   const mem = bag();
@@ -98,21 +142,29 @@ async function readDb(): Promise<Database> {
 }
 
 async function persistFile(db: Database) {
-  await mkdir(path.dirname(FILE_PATH), { recursive: true });
-  await writeFile(FILE_PATH, JSON.stringify(db, null, 2), "utf8");
+  try {
+    await mkdir(path.dirname(FILE_PATH), { recursive: true });
+    await writeFile(FILE_PATH, JSON.stringify(db, null, 2), "utf8");
+  } catch {
+    // Read-only disks keep the in-memory copy.
+  }
 }
 
 async function writeDb(db: Database) {
-  if (redisConfig()) {
-    await redisCommand(["SET", REDIS_KEY, JSON.stringify(db)]);
-    return;
-  }
   bag().db = db;
   try {
-    await persistFile(db);
+    if (redisConfig()) {
+      await redisCommand(["SET", REDIS_KEY, JSON.stringify(db)]);
+      return;
+    }
+    if (blobToken()) {
+      await writeBlob(db);
+      return;
+    }
   } catch {
-    // Serverless disks can be read-only; memory still holds the session for this instance.
+    // Keep the request alive even if the remote store is briefly unavailable.
   }
+  await persistFile(db);
 }
 
 export async function withDb<T>(fn: (db: Database) => Promise<T> | T): Promise<T> {
@@ -131,5 +183,9 @@ export async function withDb<T>(fn: (db: Database) => Promise<T> | T): Promise<T
 }
 
 export async function readOnlyDb(): Promise<Database> {
-  return readDb();
+  try {
+    return await readDb();
+  } catch {
+    return bag().db ?? emptyDb();
+  }
 }

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { CandleChart } from "./CandleChart";
 import { ReceiptCard } from "./ReceiptCard";
-import { formatCompact, formatPct, formatUsd, shortWallet, solscanTx } from "@/lib/format";
+import { formatMoneyCompact, formatPct, formatUsd, shortWallet, solscanTx } from "@/lib/format";
 import type { CallView, Holder, TokenInfo, Trade } from "@/lib/types";
 
 export function TokenDesk({ mint }: { mint: string }) {
@@ -38,7 +38,8 @@ export function TokenDesk({ mint }: { mint: string }) {
         setTrades(tr.trades ?? []);
         setHolders(h.holders ?? []);
         setCalls(c.calls ?? []);
-        if (next?.price == null && tries < 4) {
+        const missingPct = (h.holders ?? []).some((row: Holder) => row.pct == null);
+        if ((next?.price == null || !(h.holders ?? []).length || missingPct) && tries < 6) {
           tries += 1;
           setTimeout(load, 1200);
         }
@@ -52,9 +53,15 @@ export function TokenDesk({ mint }: { mint: string }) {
     };
   }, [mint]);
 
+  const holderShare = (holder: Holder) => {
+    if (holder.pct != null && Number.isFinite(Number(holder.pct))) return Number(holder.pct);
+    const supply = Number((token as TokenInfo & { supply?: number } | null)?.supply);
+    if (supply > 0 && holder.amount) return (holder.amount / supply) * 100;
+    return null;
+  };
   const top10 = useMemo(
-    () => holders.slice(0, 10).reduce((sum, h) => sum + (h.pct || 0), 0),
-    [holders],
+    () => holders.slice(0, 10).reduce((sum, h) => sum + (holderShare(h) || 0), 0),
+    [holders, token],
   );
   const largeSells = trades.filter((t) => t.side === "sell" && t.usd >= 1000).length;
 
@@ -88,7 +95,7 @@ export function TokenDesk({ mint }: { mint: string }) {
       const back = Number(sell.quote.amountOut) / 1e6;
       const loss = spent - back;
       setCheck(
-        `Top 10 holders own ${top10.toFixed(1)}% of supply. Liquidity is ${formatUsd(token?.liquidity)}. ${largeSells} large sells showed up in the latest tape. Buying $${spent} and selling at once would return about ${formatUsd(back)}, a ${formatUsd(loss)} gap. This is not financial advice.`,
+        `Top 10 holders own ${top10.toFixed(1)}% of supply. Liquidity is ${formatMoneyCompact(token?.liquidity)}. ${largeSells} large sells showed up in the latest tape. Buying $${spent} and selling at once would return about ${formatUsd(back)}, a ${formatUsd(loss)} gap. This is not financial advice.`,
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not price that trade.");
@@ -108,12 +115,23 @@ export function TokenDesk({ mint }: { mint: string }) {
         side === "buy"
           ? { wallet, mint, side, usd: Number(usd) || 25 }
           : { wallet, mint, side, amount: String(Math.round((token?.decimals ? 10 ** token.decimals : 1) * 1)) };
+      const quoted = await fetch("/api/terminal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path: "/quote", payload }),
+      }).then((r) => r.json());
+      if (quoted.error || !quoted.quote) throw new Error(quoted.error || "Could not quote that trade.");
+      setQuoteText(
+        side === "buy"
+          ? `Quote ready. You would receive about ${quoted.quote.amountOut} base units.`
+          : `Quote ready. You would receive about ${formatUsd(Number(quoted.quote.amountOut) / 1e6)}.`,
+      );
       const built = await fetch("/api/terminal", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ path: "/build", payload }),
       }).then((r) => r.json());
-      if (built.error) throw new Error(built.error);
+      if (built.error || !built.transaction) throw new Error(built.error || "Could not build that trade.");
       const raw = Uint8Array.from(atob(built.transaction), (c) => c.charCodeAt(0));
       const { VersionedTransaction } = await import("@solana/web3.js");
       const tx = VersionedTransaction.deserialize(raw);
@@ -145,10 +163,10 @@ export function TokenDesk({ mint }: { mint: string }) {
     <main className="page page-wide">
       <div className="mono">{token?.name ?? "Token"}</div>
       <h1 className="section-title">{token?.symbol ?? "…"}</h1>
-      <p className="lede">
+      <p className="price-line">
         {formatUsd(token?.price)}{" "}
         <span className={(token?.change24h ?? 0) >= 0 ? "pos" : "neg"}>{formatPct(token?.change24h)}</span>
-        {" · "}mcap {formatCompact(token?.mcap)} · liq {formatUsd(token?.liquidity)}
+        {"  "}mcap {formatMoneyCompact(token?.mcap)} · liq {formatMoneyCompact(token?.liquidity)}
       </p>
       <div className="grid-2" style={{ marginTop: 24 }}>
         <div className="stack">
@@ -200,7 +218,7 @@ export function TokenDesk({ mint }: { mint: string }) {
                 {holders.slice(0, 8).map((h) => (
                   <tr key={h.wallet}>
                     <td>{shortWallet(h.wallet)}</td>
-                    <td>{h.pct?.toFixed(2)}%</td>
+                    <td>{holderShare(h) == null ? "—" : `${holderShare(h)!.toFixed(2)}%`}</td>
                   </tr>
                 ))}
               </tbody>

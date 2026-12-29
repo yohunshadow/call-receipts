@@ -29,10 +29,11 @@ export default async function CallPage({
 
   return (
     <main className="page">
+      <p className="mono">{call.demo ? "Sample call" : "Signed call"}</p>
       <h1 className="section-title">{call.symbol} receipt</h1>
-      <div className="grid-2" style={{ marginTop: 24 }}>
+      <div className="grid-2" style={{ marginTop: 28 }}>
         <ReceiptCard call={call} print />
-        <div className="card-plain stack">
+        <div className="card-plain tint-purple stack">
           <p>Caller <Link href={`/callers/${call.wallet}?demo=1`}>{call.callerName}</Link></p>
           <p>Wallet {shortWallet(call.wallet, 6)}</p>
           <p>{call.demo ? "Sample call. Not wallet-signed." : verified ? "Signature verified." : "Signature could not be verified."}</p>

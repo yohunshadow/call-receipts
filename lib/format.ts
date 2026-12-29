@@ -26,6 +26,11 @@ export function formatCompact(value: number | null | undefined) {
   }).format(value);
 }
 
+export function formatMoneyCompact(value: number | null | undefined) {
+  if (value == null || Number.isNaN(value)) return "—";
+  return `$${formatCompact(value)}`;
+}
+
 export function formatPct(value: number | null | undefined, digits = 2) {
   if (value == null || Number.isNaN(value)) return "—";
   const sign = value > 0 ? "+" : "";

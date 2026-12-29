@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { formatPct, formatUsd } from "@/lib/format";
+import { formatMoneyCompact, formatPct, formatUsd } from "@/lib/format";
 import type { TokenInfo } from "@/lib/types";
 
 export default function TokensPage() {
@@ -37,9 +37,10 @@ export default function TokensPage() {
               <strong>{token.symbol}</strong>
               <span className="muted"> {token.name}</span>
             </span>
-            <span>
+            <span className="price-line">
               {formatUsd(token.price)}{" "}
               <span className={(token.change24h ?? 0) >= 0 ? "pos" : "neg"}>{formatPct(token.change24h)}</span>
+              <span className="muted"> · {formatMoneyCompact(token.mcap)}</span>
             </span>
           </Link>
         ))}

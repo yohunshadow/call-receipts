@@ -21,6 +21,11 @@ export default async function LeaderboardPage({
       <p className="lede">
         {group ? `${group.name} this week.` : "Every caller this week."} Ranked by average return on locked calls.
       </p>
+      <div className="stat-row">
+        <div className="stat"><span className="mono">Leader</span><b>{rows[0]?.name ?? "—"}</b></div>
+        <div className="stat"><span className="mono">Avg return</span><b className={(rows[0]?.avgReturn ?? 0) >= 0 ? "pos" : "neg"}>{formatPct(rows[0]?.avgReturn)}</b></div>
+        <div className="stat"><span className="mono">Callers</span><b>{rows.length}</b></div>
+      </div>
       <p>
         <Link href="/leaderboard?demo=1">Overall</Link>
         {" · "}
