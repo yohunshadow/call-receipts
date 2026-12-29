@@ -8,7 +8,9 @@ async function priceMap(mints: string[]) {
   const map = new Map<string, number>();
   try {
     const tokens = await listTokens();
-    for (const t of tokens) map.set(t.mint, t.price);
+    for (const t of tokens) {
+      if (t.price != null && Number.isFinite(t.price)) map.set(t.mint, t.price);
+    }
   } catch {
     // Fall through to per-mint lookups.
   }

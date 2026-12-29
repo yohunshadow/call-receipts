@@ -90,10 +90,10 @@ export function CandleChart({ mint, calls }: { mint: string; calls: CallView[] }
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.fillStyle = "#10131b";
+      ctx.fillStyle = "#f7f8fb";
       ctx.fillRect(0, 0, drawWidth, height);
       if (!candles.length) {
-        ctx.fillStyle = "#b7c0ce";
+        ctx.fillStyle = "#525b6b";
         ctx.font = "13px Plus Jakarta Sans, sans-serif";
         ctx.fillText(loading ? "Loading candles…" : "No candles to draw yet.", padSafe(drawWidth), 210);
         return;
@@ -110,8 +110,8 @@ export function CandleChart({ mint, calls }: { mint: string; calls: CallView[] }
       const drawCount = Math.max(1, Math.floor(visible.length * progress));
       const yOf = (price: number) => pad.t + ((max - price) / span) * innerH;
 
-      ctx.strokeStyle = "rgba(255,255,255,0.12)";
-      ctx.fillStyle = "#b7c0ce";
+      ctx.strokeStyle = "rgba(17,18,21,0.12)";
+      ctx.fillStyle = "#525b6b";
       ctx.font = "11px JetBrains Mono, monospace";
       for (let i = 0; i < 4; i++) {
         const price = max - (span * i) / 3;
@@ -132,8 +132,8 @@ export function CandleChart({ mint, calls }: { mint: string; calls: CallView[] }
         const c = visible[i];
         const x = pad.l + i * slot + slot / 2;
         const up = c.c >= c.o;
-        ctx.strokeStyle = up ? "#22d39a" : "#ff8aa0";
-        ctx.fillStyle = up ? "#22d39a" : "#ff8aa0";
+        ctx.strokeStyle = up ? "#22d39a" : "#111215";
+        ctx.fillStyle = up ? "#22d39a" : "#111215";
         ctx.beginPath();
         ctx.moveTo(x, yOf(c.h));
         ctx.lineTo(x, yOf(c.l));

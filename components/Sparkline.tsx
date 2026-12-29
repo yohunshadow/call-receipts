@@ -14,7 +14,7 @@ export function Sparkline({ values }: { values?: number[] }) {
   const up = pts[pts.length - 1] >= pts[0];
   return (
     <svg className="spark" viewBox="0 0 110 32" aria-hidden>
-      <path d={d} fill="none" stroke={up ? "#22d39a" : "#ff8aa0"} strokeWidth="1.8" />
+      <path d={d} fill="none" stroke={up ? "#22d39a" : "#111215"} strokeWidth="1.8" />
     </svg>
   );
 }

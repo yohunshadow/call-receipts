@@ -80,6 +80,7 @@ export default function HomePage() {
           </Link>
         </div>
         <div className="hint mono">Drag to orbit · 360°</div>
+        <div className="halftone" aria-hidden />
       </section>
 
       <section className="page page-wide">
