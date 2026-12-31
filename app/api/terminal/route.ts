@@ -1,6 +1,18 @@
 import { NextResponse } from "next/server";
 import { marketCandles, marketHolders, marketSearch, marketToken, marketTokens, marketTrades } from "@/lib/market";
+import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { currentWallet } from "@/lib/session";
 import { terminalFetch } from "@/lib/terminal";
+
+function limited(req: Request, kind: "get" | "post") {
+  const ip = clientIp(req);
+  const result = rateLimit(`terminal:${kind}:${ip}`, kind === "get" ? 90 : 30, 60_000);
+  if (result.ok) return null;
+  return NextResponse.json(
+    { error: "Too many terminal requests. Wait a moment and try again." },
+    { status: 429, headers: { "Retry-After": String(result.retryAfter || 60) } },
+  );
+}
 
 const ALLOWED_GET = [
   /^\/config$/,
@@ -13,6 +25,8 @@ const ALLOWED_GET = [
 ];
 
 export async function GET(req: Request) {
+  const blocked = limited(req, "get");
+  if (blocked) return blocked;
   const path = new URL(req.url).searchParams.get("path") || "";
   if (!ALLOWED_GET.some((re) => re.test(path))) {
     return NextResponse.json({ error: "That terminal path is not allowed." }, { status: 400 });
@@ -42,10 +56,21 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const body = (await req.json()) as { path?: string; payload?: unknown };
+  const blocked = limited(req, "post");
+  if (blocked) return blocked;
+  const body = (await req.json()) as { path?: string; payload?: { wallet?: string } };
   const path = body.path || "";
   if (path !== "/quote" && path !== "/build" && path !== "/submit") {
     return NextResponse.json({ error: "That terminal path is not allowed." }, { status: 400 });
+  }
+  if (path === "/submit") {
+    const wallet = await currentWallet();
+    if (!wallet) {
+      return NextResponse.json({ error: "Sign in with your wallet before submitting a trade." }, { status: 401 });
+    }
+    if (body.payload?.wallet && body.payload.wallet !== wallet) {
+      return NextResponse.json({ error: "That trade does not match the signed-in wallet." }, { status: 403 });
+    }
   }
   try {
     const data = await terminalFetch(path, {

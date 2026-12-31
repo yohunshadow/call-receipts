@@ -25,6 +25,12 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000). Use **Demo** in the header, or add `?demo=1`.
 
+Live app: [https://call-receipts.vercel.app](https://call-receipts.vercel.app)
+
+Demo: [https://call-receipts.vercel.app/?demo=1](https://call-receipts.vercel.app/?demo=1)
+
+Hosted terminal: [https://vibed.cards/t/callreceipts](https://vibed.cards/t/callreceipts)
+
 `npm run build` must pass before deploy.
 
 ## Environment variables
@@ -33,7 +39,7 @@ Set these on Vercel:
 
 | Name | Required | Notes |
 | --- | --- | --- |
-| `SESSION_SECRET` | Yes | Long random string for signed session cookies. |
+| `SESSION_SECRET` | Yes | Long random string for signed session cookies. Production sign-in fails closed if this is missing. |
 | `NEXT_PUBLIC_VIBED_TERMINAL_KEY` | Yes | Publishable Terminal key. Default in code: `pk_term_fbf95294373d9878ad25395153f56376`. |
 | `VIBED_API_KEY` | For real/sandbox cards | Server only. A `vbd_test_` key runs sandbox. If missing, Safe Pocket uses a labeled mock. |
 | `VIBED_WEBHOOK_SECRET` | For webhooks | Server only. Used to verify `X-Vibed-Signature` (HMAC-SHA256 of the raw body). |
@@ -48,7 +54,7 @@ Never put `VIBED_API_KEY` or `VIBED_WEBHOOK_SECRET` in the browser.
 Use either **Upstash Redis** (or Vercel KV) or **Vercel Blob**.
 
 - Redis: set `KV_REST_API_URL` and `KV_REST_API_TOKEN`, or the `UPSTASH_REDIS_*` names. The app stores one JSON document at key `call-receipts:db`.
-- Blob: set `BLOB_READ_WRITE_TOKEN`. The app stores `call-receipts/db.json`.
+- Blob: set `BLOB_READ_WRITE_TOKEN`. The app stores a private blob at `call-receipts/private-db.json`. An older public `call-receipts/db.json` is migrated and deleted on the next successful read.
 
 The schema is created on first read. If neither store is configured, the app keeps working from memory and a local `.data/store.json` file. A missing store does not crash production pages, but Vercel Hobby will not keep that memory across instances, so provision Redis or Blob before real use.
 
@@ -60,7 +66,7 @@ Safe Pocket always talks about a **virtual card**.
 - `vbd_test_` key: sandbox. After `POST /payments`, use **Simulate payment**, which calls `POST /sandbox/payments/{id}/pay`.
 - Live key: the user pays the checkout link. The page polls payment status and handles `202` processing and `activation_pending`.
 
-Webhook URL: `https://<your-domain>/api/webhooks/vibed`.
+Webhook URL: `https://call-receipts.vercel.app/api/webhooks/vibed`.
 
 The weekly top-caller reward is shown only as a sandbox demo.
 

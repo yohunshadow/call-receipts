@@ -2,14 +2,16 @@ import { NextResponse } from "next/server";
 import { DEMO_GROUPS } from "@/lib/demo";
 import { inviteCode, newId } from "@/lib/ids";
 import { currentWallet } from "@/lib/session";
+import { visibleGroup } from "@/lib/groups";
 import { readOnlyDb, withDb } from "@/lib/store";
 
 export async function GET(req: Request) {
   const demo = new URL(req.url).searchParams.get("demo") === "1";
   const db = await readOnlyDb();
-  const live = Object.values(db.groups).sort(
-    (a, b) => +new Date(b.createdAt) - +new Date(a.createdAt),
-  );
+  const wallet = await currentWallet();
+  const live = Object.values(db.groups)
+    .sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt))
+    .map((group) => visibleGroup(group, wallet));
   return NextResponse.json({
     groups: demo ? [...DEMO_GROUPS, ...live] : live,
     demoGroups: DEMO_GROUPS,

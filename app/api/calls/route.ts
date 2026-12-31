@@ -51,6 +51,10 @@ export async function POST(req: Request) {
   if (!verifySignature(session, message, signature)) {
     return NextResponse.json({ error: "The wallet signature could not be verified." }, { status: 401 });
   }
+  const postedMs = Date.parse(postedAt);
+  if (!Number.isFinite(postedMs) || Math.abs(Date.now() - postedMs) > 5 * 60 * 1000) {
+    return NextResponse.json({ error: "That signed call is too old. Sign a new one." }, { status: 400 });
+  }
 
   let token;
   try {
@@ -66,6 +70,8 @@ export async function POST(req: Request) {
   }
 
   const call = await withDb((db) => {
+    const replay = Object.values(db.calls).some((row) => row.signature === signature);
+    if (replay) return "replay" as const;
     if (body.groupId) {
       const group = db.groups[body.groupId];
       if (!group || !group.members.includes(session)) {
@@ -89,6 +95,9 @@ export async function POST(req: Request) {
     return created;
   });
 
+  if (call === "replay") {
+    return NextResponse.json({ error: "That signed call was already posted." }, { status: 409 });
+  }
   if (!call) {
     return NextResponse.json({ error: "Join that group before posting a call to it." }, { status: 403 });
   }

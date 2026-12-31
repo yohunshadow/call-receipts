@@ -35,7 +35,12 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "That signature could not be verified." }, { status: 401 });
   }
 
-  const id = await createSession(wallet);
+  let id: string;
+  try {
+    id = await createSession(wallet);
+  } catch {
+    return NextResponse.json({ error: "Sign-in is unavailable until SESSION_SECRET is set." }, { status: 503 });
+  }
   const res = NextResponse.json({ ok: true, wallet });
   const cookie = sessionCookie(id);
   res.cookies.set(cookie);

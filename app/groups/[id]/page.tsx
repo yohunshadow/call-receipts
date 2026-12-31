@@ -43,9 +43,10 @@ export default function GroupPage() {
   const scored = calls.filter((c) => c.returnPct != null);
   const avg = scored.length ? scored.reduce((sum, c) => sum + (c.returnPct ?? 0), 0) / scored.length : 0;
   const top = [...calls].sort((a, b) => (b.returnPct ?? -999) - (a.returnPct ?? -999))[0];
-  const invite = `/join/${group.inviteCode}`;
+  const invite = group.inviteCode ? `/join/${group.inviteCode}` : "";
 
   async function copyInvite() {
+    if (!invite) return;
     await navigator.clipboard.writeText(`${window.location.origin}${invite}`);
     setCopied(true);
   }
@@ -61,8 +62,12 @@ export default function GroupPage() {
         <div className="stat"><span className="mono">Avg return</span><b className={avg >= 0 ? "pos" : "neg"}>{formatPct(avg)}</b></div>
       </div>
       <div className="invite-row">
-        <Link href={invite}>{invite}</Link>
-        <button className="btn ghost" type="button" onClick={copyInvite}>{copied ? "Copied" : "Copy invite"}</button>
+        {invite ? (
+          <>
+            <Link href={invite}>{invite}</Link>
+            <button className="btn ghost" type="button" onClick={copyInvite}>{copied ? "Copied" : "Copy invite"}</button>
+          </>
+        ) : null}
         <Link className="btn mint" href={`/leaderboard?groupId=${id}&demo=1`}>Weekly board</Link>
       </div>
       <div className="grid-3" style={{ marginTop: 24 }}>

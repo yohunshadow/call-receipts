@@ -4,6 +4,7 @@ import type { Database } from "./types";
 
 const REDIS_KEY = "call-receipts:db";
 const BLOB_PATH = "call-receipts/db.json";
+const PRIVATE_BLOB_PATH = "call-receipts/private-db.json";
 const FILE_PATH = path.join(process.cwd(), ".data", "store.json");
 
 type MemoryBag = { db: Database | null; queue: Promise<unknown> };
@@ -81,7 +82,21 @@ async function redisCommand(command: unknown[]) {
   return json.result;
 }
 
-async function readBlob(): Promise<Database | null> {
+async function readPrivateBlob(): Promise<Database | null> {
+  const token = blobToken();
+  if (!token) return null;
+  const { get } = await import("@vercel/blob");
+  const result = await get(PRIVATE_BLOB_PATH, {
+    access: "private",
+    token,
+    useCache: false,
+  });
+  if (!result?.stream) return null;
+  const text = await new Response(result.stream).text();
+  return normalize(JSON.parse(text));
+}
+
+async function readLegacyPublicBlob(): Promise<Database | null> {
   const token = blobToken();
   if (!token) return null;
   const { list } = await import("@vercel/blob");
@@ -93,17 +108,36 @@ async function readBlob(): Promise<Database | null> {
   return normalize(await res.json());
 }
 
+async function deleteLegacyPublicBlob() {
+  const token = blobToken();
+  if (!token) return;
+  const { del, list } = await import("@vercel/blob");
+  const found = await list({ prefix: BLOB_PATH, token, limit: 5 });
+  const urls = found.blobs.map((blob) => blob.url);
+  if (urls.length) await del(urls, { token });
+}
+
 async function writeBlob(db: Database) {
   const token = blobToken();
   if (!token) return;
   const { put } = await import("@vercel/blob");
-  await put(BLOB_PATH, JSON.stringify(db), {
-    access: "public",
+  await put(PRIVATE_BLOB_PATH, JSON.stringify(db), {
+    access: "private",
     token,
     addRandomSuffix: false,
     allowOverwrite: true,
     contentType: "application/json",
   });
+  await deleteLegacyPublicBlob();
+}
+
+async function readBlob(): Promise<Database | null> {
+  const current = await readPrivateBlob();
+  if (current) return current;
+  const legacy = await readLegacyPublicBlob();
+  if (!legacy) return null;
+  await writeBlob(legacy);
+  return legacy;
 }
 
 async function readDb(): Promise<Database> {

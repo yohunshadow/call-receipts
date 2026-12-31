@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 import { cookies } from "next/headers";
 import { withDb } from "./store";
 
@@ -6,11 +6,20 @@ export const SESSION_COOKIE = "cr_session";
 const WEEK = 60 * 60 * 24 * 7;
 
 function secret() {
-  return process.env.SESSION_SECRET || "dev-call-receipts-session-secret";
+  const value = process.env.SESSION_SECRET?.trim();
+  if (value) return value;
+  if (process.env.NODE_ENV === "production") return null;
+  return "dev-call-receipts-session-secret";
+}
+
+export function sessionSecretReady() {
+  return Boolean(secret());
 }
 
 function sign(value: string) {
-  return createHmac("sha256", secret()).update(value).digest("hex");
+  const key = secret();
+  if (!key) return "";
+  return createHmac("sha256", key).update(value).digest("hex");
 }
 
 export function encodeSession(id: string) {
@@ -22,6 +31,7 @@ export function decodeSession(raw: string | undefined | null) {
   const [id, mac] = raw.split(".");
   if (!id || !mac) return null;
   const expected = sign(id);
+  if (!expected) return null;
   const a = Buffer.from(mac);
   const b = Buffer.from(expected);
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
@@ -29,9 +39,10 @@ export function decodeSession(raw: string | undefined | null) {
 }
 
 export async function createSession(wallet: string) {
-  const id = createHmac("sha256", secret())
-    .update(`${wallet}:${Date.now()}:${Math.random()}`)
-    .digest("hex");
+  if (!sessionSecretReady()) {
+    throw new Error("SESSION_SECRET is required in production.");
+  }
+  const id = randomBytes(32).toString("hex");
   await withDb((db) => {
     db.sessions[id] = { wallet, expiresAt: Date.now() + WEEK * 1000 };
   });

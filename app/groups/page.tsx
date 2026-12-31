@@ -113,12 +113,14 @@ export default function GroupsPage() {
             <div className="row"><span>Members</span><span>{g.members.length}</span></div>
             <div className="row"><span>Top caller</span><span>{g.topCaller ?? "—"}</span></div>
             <div className="row"><span>Avg return</span><span className={(g.avgReturn ?? 0) >= 0 ? "pos" : "neg"}>{formatPct(g.avgReturn)}</span></div>
-            <div className="invite-row" style={{ marginTop: 12 }}>
-              <span className="mono">{g.inviteCode}</span>
-              <button className="btn ghost" type="button" onClick={() => copyInvite(g.inviteCode)}>
-                {copied === g.inviteCode ? "Copied" : "Copy invite"}
-              </button>
-            </div>
+            {g.inviteCode ? (
+              <div className="invite-row" style={{ marginTop: 12 }}>
+                <span className="mono">{g.inviteCode}</span>
+                <button className="btn ghost" type="button" onClick={() => copyInvite(g.inviteCode!)}>
+                  {copied === g.inviteCode ? "Copied" : "Copy invite"}
+                </button>
+              </div>
+            ) : null}
           </article>
         ))}
       </div>

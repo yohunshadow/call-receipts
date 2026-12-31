@@ -7,7 +7,7 @@ export type User = {
 export type Group = {
   id: string;
   name: string;
-  inviteCode: string;
+  inviteCode?: string;
   owner: string;
   members: string[];
   createdAt: string;
