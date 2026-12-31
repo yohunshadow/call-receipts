@@ -97,6 +97,8 @@ function Backdrop({ word }: { word: string }) {
   );
 }
 
+const CARD_FONT = "/fonts/jakarta.ttf";
+
 function Chip() {
   return (
     <group position={[-0.92, 0.08, 0.05]}>
@@ -179,18 +181,20 @@ function CardMesh({ frozen, dragging }: { frozen: boolean; dragging: boolean }) 
       </mesh>
       <group ref={front}>
         <Chip />
-        <Text position={[-1.28, 0.64, 0.06]} fontSize={0.15} color="#111215" anchorX="left" letterSpacing={0.08}>
-          SAFE POCKET
-        </Text>
-        <Text position={[-1.28, 0.44, 0.06]} fontSize={0.09} color="#6d28d9" anchorX="left" letterSpacing={0.12}>
-          VIRTUAL CARD
-        </Text>
-        <Text position={[-1.28, -0.38, 0.06]} fontSize={0.17} color="#111215" anchorX="left">
-          ••••  4242
-        </Text>
-        <Text position={[-1.28, -0.62, 0.06]} fontSize={0.08} color="#0c7a58" anchorX="left" letterSpacing={0.1}>
-          {frozen ? "FROZEN" : "ONLINE  USDC"}
-        </Text>
+        <Suspense fallback={null}>
+          <Text font={CARD_FONT} position={[-1.28, 0.64, 0.06]} fontSize={0.15} color="#111215" anchorX="left" letterSpacing={0.08}>
+            SAFE POCKET
+          </Text>
+          <Text font={CARD_FONT} position={[-1.28, 0.44, 0.06]} fontSize={0.09} color="#6d28d9" anchorX="left" letterSpacing={0.12}>
+            VIRTUAL CARD
+          </Text>
+          <Text font={CARD_FONT} position={[-1.28, -0.38, 0.06]} fontSize={0.17} color="#111215" anchorX="left">
+            ••••  4242
+          </Text>
+          <Text font={CARD_FONT} position={[-1.28, -0.62, 0.06]} fontSize={0.08} color="#0c7a58" anchorX="left" letterSpacing={0.1}>
+            {frozen ? "FROZEN" : "ONLINE  USDC"}
+          </Text>
+        </Suspense>
       </group>
       <group ref={back} rotation={[0, Math.PI, 0]} visible={false}>
         <mesh position={[0, 0.42, 0.05]}>
@@ -201,15 +205,17 @@ function CardMesh({ frozen, dragging }: { frozen: boolean; dragging: boolean }) 
           <boxGeometry args={[1.7, 0.28, 0.004]} />
           <meshStandardMaterial color="#f7f4ea" roughness={0.5} />
         </mesh>
-        <Text position={[1.2, -0.08, 0.056]} fontSize={0.08} color="#111215" anchorX="right">
-          742
-        </Text>
-        <Text position={[-1.28, 0.12, 0.06]} fontSize={0.08} color="#0c7a58" anchorX="left" letterSpacing={0.12}>
-          MAGNETIC STRIPE
-        </Text>
-        <Text position={[-1.28, -0.62, 0.06]} fontSize={0.09} color="#111215" anchorX="left" letterSpacing={0.1}>
-          CALL RECEIPTS
-        </Text>
+        <Suspense fallback={null}>
+          <Text font={CARD_FONT} position={[1.2, -0.08, 0.056]} fontSize={0.08} color="#111215" anchorX="right">
+            742
+          </Text>
+          <Text font={CARD_FONT} position={[-1.28, 0.12, 0.06]} fontSize={0.08} color="#0c7a58" anchorX="left" letterSpacing={0.12}>
+            MAGNETIC STRIPE
+          </Text>
+          <Text font={CARD_FONT} position={[-1.28, -0.62, 0.06]} fontSize={0.09} color="#111215" anchorX="left" letterSpacing={0.1}>
+            CALL RECEIPTS
+          </Text>
+        </Suspense>
       </group>
     </group>
   );
@@ -258,9 +264,7 @@ export function GlassCard({
         <directionalLight position={[-3, 4, 5]} intensity={1.45} />
         <directionalLight position={[4, 2, -4]} intensity={2.2} color="#dceeff" />
         <directionalLight position={[-4, -2, -3]} intensity={1.2} color="#e9d5ff" />
-        <Suspense fallback={null}>
-          <CardMesh frozen={frozen} dragging={dragging} />
-        </Suspense>
+        <CardMesh frozen={frozen} dragging={dragging} />
       </Canvas>
     </div>
   );
