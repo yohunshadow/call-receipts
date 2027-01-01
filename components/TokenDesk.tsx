@@ -8,7 +8,7 @@ import { ReceiptCard } from "./ReceiptCard";
 import { formatMoneyCompact, formatPct, formatUsd, shortWallet, solscanTx } from "@/lib/format";
 import type { CallView, Holder, TokenInfo, Trade } from "@/lib/types";
 
-export function TokenDesk({ mint }: { mint: string }) {
+export function TokenDesk({ mint, demo = false }: { mint: string; demo?: boolean }) {
   const { publicKey, signTransaction } = useWallet();
   const [token, setToken] = useState<TokenInfo | null>(null);
   const [trades, setTrades] = useState<Trade[]>([]);
@@ -27,10 +27,11 @@ export function TokenDesk({ mint }: { mint: string }) {
     let alive = true;
     async function load() {
       try {
+        const demoQ = demo ? "&demo=1" : "";
         const [t, tr, h, c] = await Promise.all([
-          fetch(`/api/terminal?path=${encodeURIComponent(`/tokens/${mint}`)}`).then((r) => r.json()),
-          fetch(`/api/terminal?path=${encodeURIComponent(`/tokens/${mint}/trades`)}`).then((r) => r.json()),
-          fetch(`/api/terminal?path=${encodeURIComponent(`/tokens/${mint}/holders`)}`).then((r) => r.json()),
+          fetch(`/api/terminal?path=${encodeURIComponent(`/tokens/${mint}`)}${demoQ}`).then((r) => r.json()),
+          fetch(`/api/terminal?path=${encodeURIComponent(`/tokens/${mint}/trades`)}${demoQ}`).then((r) => r.json()),
+          fetch(`/api/terminal?path=${encodeURIComponent(`/tokens/${mint}/holders`)}${demoQ}`).then((r) => r.json()),
           fetch(`/api/calls?mint=${mint}&demo=1`).then((r) => r.json()),
         ]);
         if (!alive) return;
@@ -48,7 +49,7 @@ export function TokenDesk({ mint }: { mint: string }) {
     return () => {
       alive = false;
     };
-  }, [mint]);
+  }, [mint, demo]);
 
   const holderShare = (holder: Holder) => {
     if (holder.pct != null && Number.isFinite(Number(holder.pct))) return Number(holder.pct);
@@ -170,7 +171,7 @@ export function TokenDesk({ mint }: { mint: string }) {
       </p>
       <div className="grid-2" style={{ marginTop: 24 }}>
         <div className="stack">
-          <CandleChart mint={mint} calls={calls} />
+          <CandleChart mint={mint} calls={calls} demo={demo} />
           <div className="card-plain">
             <h2 className="display" style={{ marginTop: 0, fontSize: 28 }}>Before you buy</h2>
             <p className="muted">A plain-language check. Not financial advice.</p>

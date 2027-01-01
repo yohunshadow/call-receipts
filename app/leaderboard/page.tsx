@@ -24,6 +24,7 @@ function Board() {
     fetch(`/api/leaderboard?demo=1${q}`)
       .then((r) => r.json())
       .then((d) => setRows(d.rows ?? []))
+      .catch(() => setRows([]))
       .finally(() => setLoading(false));
   }, [groupId]);
 

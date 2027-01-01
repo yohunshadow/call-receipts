@@ -55,7 +55,7 @@ export default function CallPage() {
           <div className="row"><span>Now</span><span>{formatUsd(call.currentPrice)}</span></div>
           <div className="row"><span>Locked</span><span>{formatTime(call.entryAt)}</span></div>
           {call.note ? <p>{call.note}</p> : null}
-          <MiniChart mint={call.mint} entry={call.entryPrice} />
+          <MiniChart mint={call.mint} entry={call.entryPrice} demo={call.demo} />
         </article>
         <div className="card-plain stack">
           <p>Caller <Link href={`/callers/${call.wallet}?demo=1`}>{call.callerName}</Link></p>

@@ -56,7 +56,6 @@ export type TokenInfo = {
   name: string;
   logo?: string | null;
   decimals?: number;
-  price: number;
   change24h?: number;
   mcap?: number;
   liquidity?: number;
@@ -66,6 +65,7 @@ export type TokenInfo = {
   spark?: number[];
   trendingRank?: number | null;
   stock?: boolean;
+  price: number | null;
 };
 
 export type Candle = {

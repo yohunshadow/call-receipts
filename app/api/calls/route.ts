@@ -4,7 +4,7 @@ import { allCalls } from "@/lib/performance";
 import { currentWallet } from "@/lib/session";
 import { isWallet, verifySignature } from "@/lib/solana";
 import { withDb } from "@/lib/store";
-import { getToken } from "@/lib/terminal";
+import { marketToken } from "@/lib/market";
 import { newId } from "@/lib/ids";
 
 export async function GET(req: Request) {
@@ -13,7 +13,12 @@ export async function GET(req: Request) {
   const mint = url.searchParams.get("mint");
   const groupId = url.searchParams.get("groupId");
   const wallet = url.searchParams.get("wallet");
-  const { views } = await allCalls(demo);
+  let views: Awaited<ReturnType<typeof allCalls>>["views"] = [];
+  try {
+    ({ views } = await allCalls(demo));
+  } catch {
+    views = [];
+  }
   const calls = views.filter((c) => {
     if (mint && c.mint !== mint) return false;
     if (groupId && c.groupId !== groupId) return false;
@@ -58,12 +63,9 @@ export async function POST(req: Request) {
 
   let token;
   try {
-    token = await getToken(mint);
-  } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Could not lock a live price." },
-      { status: 502 },
-    );
+    token = (await marketToken(mint)).token;
+  } catch {
+    token = null;
   }
   if (token?.price == null) {
     return NextResponse.json({ error: "No live price is available for that token." }, { status: 502 });
@@ -86,7 +88,7 @@ export async function POST(req: Request) {
       symbol: token.symbol || "TOKEN",
       name: token.name || token.symbol || "Token",
       note,
-      entryPrice: token.price,
+      entryPrice: token.price as number,
       entryAt: new Date().toISOString(),
       signature,
       message,
