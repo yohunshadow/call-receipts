@@ -18,7 +18,7 @@ function formatAxisTime(ts: number, tf: string) {
   return d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
-export function CandleChart({ mint, calls }: { mint: string; calls: CallView[] }) {
+export function CandleChart({ mint, calls, demo = false }: { mint: string; calls: CallView[]; demo?: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const hoverX = useRef(0);
@@ -40,7 +40,7 @@ export function CandleChart({ mint, calls }: { mint: string; calls: CallView[] }
     let alive = true;
     setError("");
     setLoading(true);
-    fetch(`/api/terminal?path=${encodeURIComponent(`/tokens/${mint}/candles?tf=${tf}`)}`)
+    fetch(`/api/terminal?path=${encodeURIComponent(`/tokens/${mint}/candles?tf=${tf}`)}${demo ? "&demo=1" : ""}`)
       .then(async (r) => {
         const data = await r.json();
         if (!r.ok) throw new Error(data.error || "Could not load candles.");
@@ -50,12 +50,12 @@ export function CandleChart({ mint, calls }: { mint: string; calls: CallView[] }
           setError(data.candles?.length ? "" : "No candles are available for this timeframe yet.");
         }
       })
-      .catch((err) => alive && setError(err.message))
+      .catch(() => alive && setError("No candles are available for this timeframe yet."))
       .finally(() => alive && setLoading(false));
     return () => {
       alive = false;
     };
-  }, [mint, tf]);
+  }, [mint, tf, demo]);
 
   useEffect(() => {
     if (reduced) {

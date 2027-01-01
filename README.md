@@ -9,7 +9,7 @@ This repo is meant for the owner's Vercel account. It is a Next.js App Router + 
 - Sign in with Phantom, Solflare, or Backpack. The server issues a nonce, the wallet signs it, and the server verifies the ed25519 signature.
 - Create or join a trading group with an invite link.
 - Post a call with an optional short note. The signature is stored so anyone can verify it.
-- Watch live performance from Vibed Terminal prices. Caller pages show win rate, average return, and full history.
+- Watch live performance from Vibed Terminal prices, with a cached GeckoTerminal fallback if Vibed is slow or down. Caller pages show win rate, average return, and full history.
 - Open a token page for candles (1m to 1D), call marks, trades, holders, a plain-language buy check, and buy/sell through Vibed Terminal.
 - Use Safe Pocket: set aside USDC with `POST /payments`, then view balance, transactions, reveal details, and freeze or unfreeze the virtual card.
 - Share a call or caller as an OG image or a downloadable PNG.
@@ -76,4 +76,4 @@ The token page quotes, builds, asks the wallet to sign, then submits through Vib
 
 ## Demo mode
 
-Sample callers and groups use real mints (BONK, WIF, Vibed) and live Terminal prices. They are labeled sample and never written into the real store.
+Sample callers, groups, tokens, and prices are local sample data. Demo mode (`?demo=1`) does not call Vibed or any other price service. Sample rows stay labeled and are never written into the real store.

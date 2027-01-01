@@ -1,41 +1,23 @@
 import { DEMO_CALLS, DEMO_USERS, demoUser, isDemoId } from "./demo";
-import { getToken, listTokens } from "./terminal";
+import { demoPrice } from "./demo-market";
+import { marketPrices, marketToken } from "./market";
 import { readOnlyDb } from "./store";
 import type { Call, CallView, CallerStats, TokenInfo } from "./types";
 
 async function priceMap(mints: string[]) {
-  const unique = [...new Set(mints)];
-  const map = new Map<string, number>();
   try {
-    const tokens = await listTokens();
-    for (const t of tokens) {
-      if (t.price != null && Number.isFinite(t.price)) map.set(t.mint, t.price);
-    }
+    return await marketPrices(mints);
   } catch {
-    // Fall through to per-mint lookups.
+    return new Map<string, number>();
   }
-  await Promise.all(
-    unique.map(async (mint) => {
-      if (map.has(mint)) return;
-      try {
-        const token = await getToken(mint);
-        if (token?.price != null) {
-          map.set(mint, token.price);
-          return;
-        }
-      } catch {
-        // Fall through to the latest candle close.
-      }
-      try {
-        const { getCandles } = await import("./terminal");
-        const candles = await getCandles(mint, "1m");
-        const last = candles.at(-1);
-        if (last?.c != null) map.set(mint, last.c);
-      } catch {
-        // Leave price empty if the terminal is unavailable.
-      }
-    }),
-  );
+}
+
+function demoPriceMap(mints: string[]) {
+  const map = new Map<string, number>();
+  for (const mint of mints) {
+    const price = demoPrice(mint);
+    if (price != null) map.set(mint, price);
+  }
   return map;
 }
 
@@ -67,13 +49,14 @@ export async function allCalls(includeDemo: boolean) {
   const db = await readOnlyDb();
   const live = Object.values(db.calls);
   const demo = includeDemo ? DEMO_CALLS : [];
-  const prices = await priceMap([...live, ...demo].map((c) => c.mint));
+  const livePrices = await priceMap(live.map((c) => c.mint));
+  const demoPrices = demoPriceMap(demo.map((c) => c.mint));
   const views = [
-    ...live.map((c) => viewCall(c, prices, db.users, false)),
-    ...demo.map((c) => viewCall(c, prices, db.users, true)),
+    ...live.map((c) => viewCall(c, livePrices, db.users, false)),
+    ...demo.map((c) => viewCall(c, demoPrices, db.users, true)),
   ];
   views.sort((a, b) => +new Date(b.entryAt) - +new Date(a.entryAt));
-  return { views, users: db.users, groups: db.groups, prices };
+  return { views, users: db.users, groups: db.groups, prices: livePrices };
 }
 
 export function statsFor(
@@ -122,6 +105,7 @@ export async function leaderboard(opts: {
   const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
   const filtered = views.filter((c) => {
     if (opts.groupId && c.groupId !== opts.groupId) return false;
+    if (c.demo) return true;
     if (opts.weekly !== false && +new Date(c.entryAt) < weekAgo) return false;
     return true;
   });
@@ -145,7 +129,8 @@ export async function leaderboard(opts: {
 
 export async function tokenOrNull(mint: string): Promise<TokenInfo | null> {
   try {
-    return await getToken(mint);
+    const result = await marketToken(mint);
+    return result.token;
   } catch {
     return null;
   }

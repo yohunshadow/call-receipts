@@ -3,19 +3,19 @@
 import { useEffect, useState } from "react";
 import type { Candle } from "@/lib/types";
 
-export function MiniChart({ mint, entry }: { mint: string; entry?: number }) {
+export function MiniChart({ mint, entry, demo = false }: { mint: string; entry?: number; demo?: boolean }) {
   const [candles, setCandles] = useState<Candle[]>([]);
   const [source, setSource] = useState("");
 
   useEffect(() => {
-    fetch(`/api/terminal?path=${encodeURIComponent(`/tokens/${mint}/candles?tf=1h`)}`)
+    fetch(`/api/terminal?path=${encodeURIComponent(`/tokens/${mint}/candles?tf=1h`)}${demo ? "&demo=1" : ""}`)
       .then((r) => r.json())
       .then((data) => {
         setCandles(data.candles ?? []);
         setSource(data.source || "");
       })
       .catch(() => setCandles([]));
-  }, [mint]);
+  }, [mint, demo]);
 
   if (!candles.length) {
     return <p className="muted">Price history is loading.</p>;

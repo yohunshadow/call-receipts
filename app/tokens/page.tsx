@@ -12,10 +12,13 @@ export default function TokensPage() {
   const [error, setError] = useState("");
   const [source, setSource] = useState("");
   const [loading, setLoading] = useState(true);
+  const [demo, setDemo] = useState(false);
 
   useEffect(() => {
+    const demoMode = new URLSearchParams(window.location.search).get("demo") === "1";
+    setDemo(demoMode);
     const path = q.trim().length >= 2 ? `/search?q=${encodeURIComponent(q.trim())}` : "/tokens";
-    const cacheKey = `tokens:${path}`;
+    const cacheKey = `tokens:${demoMode ? "demo:" : ""}${path}`;
     try {
       const cached = sessionStorage.getItem(cacheKey);
       if (cached) {
@@ -29,7 +32,7 @@ export default function TokensPage() {
     } catch {
       setLoading(true);
     }
-    fetch(`/api/terminal?path=${encodeURIComponent(path)}`)
+    fetch(`/api/terminal?path=${encodeURIComponent(path)}${demoMode ? "&demo=1" : ""}`)
       .then(async (r) => {
         const data = await r.json();
         if (!r.ok) throw new Error(data.error || "Could not load tokens.");
@@ -38,7 +41,10 @@ export default function TokensPage() {
         setError("");
         try { sessionStorage.setItem(cacheKey, JSON.stringify(data)); } catch { /* ignore quota */ }
       })
-      .catch((err) => setError(err.message))
+      .catch(() => {
+        setError("");
+        setSource((current) => current || "unavailable");
+      })
       .finally(() => setLoading(false));
   }, [q]);
 
@@ -64,7 +70,7 @@ export default function TokensPage() {
         ? [0, 1, 2, 3, 4].map((i) => <div className="token-row" key={i}><div className="skeleton" style={{ gridColumn: "1 / -1", height: 40 }} /></div>)
         : null}
       {tokens.slice(0, 40).map((token) => (
-        <Link className="token-row" key={token.mint} href={`/tokens/${token.mint}`}>
+        <Link className="token-row" key={token.mint} href={`/tokens/${token.mint}${demo ? "?demo=1" : ""}`}>
           {token.logo ? <img src={token.logo} alt="" /> : <span className="avatar-fallback">{token.symbol.slice(0, 1)}</span>}
           <span className="token-id">
             <strong>{token.symbol}</strong>
@@ -78,7 +84,13 @@ export default function TokensPage() {
           <Sparkline values={token.spark} />
         </Link>
       ))}
-      {!loading && !tokens.length ? <p className="muted">No tokens matched that search.</p> : null}
+      {!loading && !tokens.length ? (
+        <p className="muted">
+          {source === "unavailable"
+            ? "Prices are unavailable right now. The desk will fill when a source responds."
+            : "No tokens matched that search."}
+        </p>
+      ) : null}
     </main>
   );
 }

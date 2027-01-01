@@ -2,6 +2,11 @@ import type { Candle, Holder, TokenInfo, Trade } from "./types";
 
 const BASE = "https://vibed.cards/api/v1/terminal";
 const DEFAULT_KEY = "pk_term_fbf95294373d9878ad25395153f56376";
+const TIMEOUT_MS = 3500;
+
+function vibedDown() {
+  return process.env.VIBED_FORCE_DOWN === "1";
+}
 
 type CacheEntry = { expires: number; status: number; body: unknown };
 
@@ -52,6 +57,9 @@ export async function terminalFetch<T>(
   const method = (init?.method || "GET").toUpperCase();
   const cacheKey = `${method}:${path}:${typeof init?.body === "string" ? init.body : ""}`;
   const now = Date.now();
+  if (vibedDown()) {
+    throw new Error("Vibed Terminal is unavailable");
+  }
   if (method === "GET") {
     const hit = cache.get(cacheKey);
     if (hit && hit.expires > now) {
@@ -75,12 +83,22 @@ export async function terminalFetch<T>(
   }
 
   let lastError: (Error & { status?: number; body?: unknown }) | null = null;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const res = await fetch(`${BASE}${path}`, {
-      ...init,
-      headers,
-      cache: "no-store",
-    });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let res: Response;
+    try {
+      res = await fetch(`${BASE}${path}`, {
+        ...init,
+        headers,
+        cache: "no-store",
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+    } catch {
+      lastError = new Error("Vibed Terminal is unavailable") as Error & { status?: number; body?: unknown };
+      lastError.status = 504;
+      if (method === "GET" && lastGood.has(cacheKey)) return lastGood.get(cacheKey) as T;
+      if (attempt < 1) continue;
+      throw lastError;
+    }
 
     let body: unknown = null;
     const text = await res.text();
@@ -113,8 +131,8 @@ export async function terminalFetch<T>(
     lastError.status = res.status || 502;
     lastError.body = body;
 
-    if (attempt < 2 && (res.status === 429 || res.status >= 500 || incomplete)) {
-      await sleep(res.status === 429 ? 1200 : 400 * (attempt + 1));
+    if (attempt < 1 && (res.status === 429 || res.status >= 500 || incomplete)) {
+      await sleep(res.status === 429 ? 400 : 200);
       continue;
     }
 
@@ -137,23 +155,7 @@ export async function listTokens() {
 }
 
 export async function getToken(mint: string) {
-  const token = await terminalFetch<TokenInfo>(`/tokens/${mint}`);
-  if (token?.price != null) return token;
-  try {
-    const candles = await getCandles(mint, "1m");
-    const last = candles.at(-1);
-    if (last?.c != null) return { ...token, price: last.c };
-  } catch {
-    // Keep looking if candles are unavailable.
-  }
-  try {
-    const found = await searchTokens(mint);
-    const match = found.find((t) => t.mint === mint && t.price != null);
-    if (match) return { ...token, ...match };
-  } catch {
-    // Keep the original payload if search is unavailable.
-  }
-  return token;
+  return terminalFetch<TokenInfo>(`/tokens/${mint}`);
 }
 
 export async function searchTokens(q: string) {

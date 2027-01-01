@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { demoCandles, demoHolders, demoSearch, demoToken, demoTrades, DEMO_TOKENS } from "@/lib/demo-market";
 import { marketCandles, marketHolders, marketSearch, marketToken, marketTokens, marketTrades } from "@/lib/market";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { currentWallet } from "@/lib/session";
@@ -27,9 +28,34 @@ const ALLOWED_GET = [
 export async function GET(req: Request) {
   const blocked = limited(req, "get");
   if (blocked) return blocked;
-  const path = new URL(req.url).searchParams.get("path") || "";
+  const url = new URL(req.url);
+  const path = url.searchParams.get("path") || "";
+  const demo = url.searchParams.get("demo") === "1";
   if (!ALLOWED_GET.some((re) => re.test(path))) {
     return NextResponse.json({ error: "That terminal path is not allowed." }, { status: 400 });
+  }
+  if (demo) {
+    if (path === "/tokens") return NextResponse.json({ tokens: DEMO_TOKENS, source: "Demo sample" });
+    if (path.startsWith("/search?q=")) {
+      return NextResponse.json({
+        tokens: demoSearch(decodeURIComponent(path.slice("/search?q=".length))),
+        source: "Demo sample",
+      });
+    }
+    const demoTokenMatch = path.match(/^\/tokens\/([1-9A-HJ-NP-Za-km-z]{32,44})$/);
+    if (demoTokenMatch) {
+      const token = demoToken(demoTokenMatch[1]);
+      return NextResponse.json({ token, source: token ? "Demo sample" : "unavailable" });
+    }
+    const demoCandleMatch = path.match(/^\/tokens\/([1-9A-HJ-NP-Za-km-z]{32,44})\/candles\?tf=(1m|5m|15m|1h|4h|1D)$/);
+    if (demoCandleMatch) {
+      return NextResponse.json({ candles: demoCandles(demoCandleMatch[1], demoCandleMatch[2]), source: "Demo sample" });
+    }
+    const demoTradeMatch = path.match(/^\/tokens\/([1-9A-HJ-NP-Za-km-z]{32,44})\/trades$/);
+    if (demoTradeMatch) return NextResponse.json({ trades: demoTrades(demoTradeMatch[1]), source: "Demo sample" });
+    const demoHolderMatch = path.match(/^\/tokens\/([1-9A-HJ-NP-Za-km-z]{32,44})\/holders$/);
+    if (demoHolderMatch) return NextResponse.json({ holders: demoHolders(demoHolderMatch[1]), source: "Demo sample" });
+    return NextResponse.json({ source: "Demo sample" });
   }
   try {
     if (path === "/tokens") return NextResponse.json(await marketTokens());
@@ -46,12 +72,14 @@ export async function GET(req: Request) {
     if (holderMatch) return NextResponse.json(await marketHolders(holderMatch[1]));
     const data = await terminalFetch(path);
     return NextResponse.json(data);
-  } catch (err) {
-    const status = (err as { status?: number }).status || 502;
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Terminal request failed" },
-      { status },
-    );
+  } catch {
+    if (path === "/tokens" || path.startsWith("/search?q=")) {
+      return NextResponse.json({ tokens: [], source: "unavailable" });
+    }
+    if (/\/candles\?/.test(path)) return NextResponse.json({ candles: [], source: "unavailable" });
+    if (path.endsWith("/trades")) return NextResponse.json({ trades: [], source: "unavailable" });
+    if (path.endsWith("/holders")) return NextResponse.json({ holders: [], source: "unavailable" });
+    return NextResponse.json({ token: null, source: "unavailable" });
   }
 }
 
